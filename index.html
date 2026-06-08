@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Safehouse</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    
+    <!-- Swiper.js per il carosello -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
+    <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Libre+Barcode+39+Text&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                        barcode: ['"Libre Barcode 39 Text"', 'cursive'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f2fbf5', 100: '#e1f6e8', 200: '#c3ecd2', 300: '#94ddb1',
+                            400: '#5fc48b', 500: '#3ba76b', 600: '#2a8553', 700: '#236a44',
+                            800: '#1f5437', 900: '#1a452f', 950: '#0d2519',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <style>
+        body {
+            background-color: #08160f;
+            color: #f8fafc;
+            -webkit-tap-highlight-color: transparent;
+            overflow: hidden; 
+        }
+        
+        .glass-header {
+            background: rgba(8, 22, 15, 0.7);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-bottom: 1px solid rgba(95, 196, 139, 0.1);
+        }
+
+        .ambient-glow {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(circle at 50% 50%, rgba(59,167,107,0.1) 0%, rgba(8,22,15,1) 80%);
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* Swiper container */
+        .swiper {
+            width: 100%;
+            padding-top: 50px;
+            padding-bottom: 50px;
+        }
+        .swiper-slide {
+            width: 320px;
+            height: 500px;
+            perspective: 1000px; /* Necessario per l'effetto di strappo 3D */
+        }
+        @media (min-width: 640px) {
+            .swiper-slide {
+                width: 380px;
+                height: 560px;
+            }
+        }
+
+        /* Struttura Ticket per permettere lo strappo */
+        .ticket-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transform-style: preserve-3d;
+        }
+
+        .ticket-half {
+            position: absolute;
+            width: 100%;
+            background: #0d2519;
+            overflow: hidden;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), inset 0 1px 1px rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(95, 196, 139, 0.2);
+            transition: transform 0.8s cubic-bezier(0.25, 1, 0.5, 1), opacity 0.8s ease;
+            transform-origin: center center;
+        }
+
+        .ticket-top-half {
+            top: 0;
+            height: 65%;
+            border-top-left-radius: 20px;
+            border-top-right-radius: 20px;
+            border-bottom: 2px dashed rgba(95, 196, 139, 0.3);
+            padding: 32px;
+            z-index: 2;
+        }
+
+        .ticket-bottom-half {
+            top: 65%;
+            height: 35%;
+            border-bottom-left-radius: 20px;
+            border-bottom-right-radius: 20px;
+            padding: 24px 32px;
+            background: rgba(0,0,0,0.2);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            z-index: 1;
+        }
+
+        /* Fori laterali */
+        .ticket-top-half::before, .ticket-top-half::after,
+        .ticket-bottom-half::before, .ticket-bottom-half::after {
+            content: '';
+            position: absolute;
+            width: 30px;
+            height: 15px; /* Mezzo cerchio */
+            background-color: #08160f;
+            z-index: 10;
+        }
+
+        /* Fori sulla metà superiore (bordo inferiore) */
+        .ticket-top-half::before { bottom: 0; left: -16px; border-top-right-radius: 30px; border-top: 1px solid rgba(95, 196, 139, 0.2); border-right: 1px solid rgba(95, 196, 139, 0.2); }
+        .ticket-top-half::after { bottom: 0; right: -16px; border-top-left-radius: 30px; border-top: 1px solid rgba(95, 196, 139, 0.2); border-left: 1px solid rgba(95, 196, 139, 0.2); }
+
+        /* Fori sulla metà inferiore (bordo superiore) */
+        .ticket-bottom-half::before { top: 0; left: -16px; border-bottom-right-radius: 30px; border-bottom: 1px solid rgba(95, 196, 139, 0.2); border-right: 1px solid rgba(95, 196, 139, 0.2); }
+        .ticket-bottom-half::after { top: 0; right: -16px; border-bottom-left-radius: 30px; border-bottom: 1px solid rgba(95, 196, 139, 0.2); border-left: 1px solid rgba(95, 196, 139, 0.2); }
+
+
+        /* Animazione Strappo */
+        .is-tearing .ticket-top-half {
+            transform: translateY(-20px) rotateX(10deg) rotateZ(-2deg);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .is-tearing .ticket-bottom-half {
+            transform: translateY(20px) rotateX(-10deg) rotateZ(2deg);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Background Gradient Classes (applicati a entrambe le metà) */
+        .bg-c_coccole { background-image: linear-gradient(135deg, rgba(236,72,153,0.15) 0%, transparent 100%); }
+        .bg-c_freaky { background-image: linear-gradient(135deg, rgba(220,38,38,0.15) 0%, transparent 100%); }
+        .bg-c_vent { background-image: linear-gradient(135deg, rgba(59,130,246,0.15) 0%, transparent 100%); }
+        .bg-c_date { background-image: linear-gradient(135deg, rgba(234,179,8,0.15) 0%, transparent 100%); }
+        .bg-c_gaming { background-image: linear-gradient(135deg, rgba(168,85,247,0.15) 0%, transparent 100%); }
+        .bg-c_skip { background-image: linear-gradient(135deg, rgba(249,115,22,0.15) 0%, transparent 100%); }
+        
+        /* Nuovi gradienti */
+        .bg-c_massage { background-image: linear-gradient(135deg, rgba(147,197,253,0.15) 0%, transparent 100%); }
+        .bg-c_movie { background-image: linear-gradient(135deg, rgba(253,224,71,0.15) 0%, transparent 100%); }
+        .bg-c_dinner { background-image: linear-gradient(135deg, rgba(248,113,113,0.15) 0%, transparent 100%); }
+        .bg-c_errand { background-image: linear-gradient(135deg, rgba(156,163,175,0.15) 0%, transparent 100%); }
+        .bg-c_drive { background-image: linear-gradient(135deg, rgba(74,222,128,0.15) 0%, transparent 100%); }
+        .bg-c_silence { background-image: linear-gradient(135deg, rgba(167,139,250,0.15) 0%, transparent 100%); }
+        .bg-c_yes { background-image: linear-gradient(135deg, rgba(251,191,36,0.15) 0%, transparent 100%); }
+        .bg-c_dj { background-image: linear-gradient(135deg, rgba(251,113,133,0.15) 0%, transparent 100%); }
+        .bg-c_sleep { background-image: linear-gradient(135deg, rgba(129,140,248,0.15) 0%, transparent 100%); }
+        .bg-c_veto { background-image: linear-gradient(135deg, rgba(225,29,72,0.15) 0%, transparent 100%); }
+
+        /* Swiper Navigation Customization */
+        .swiper-button-next, .swiper-button-prev {
+            color: #3ba76b !important;
+            background: rgba(8, 22, 15, 0.6);
+            backdrop-filter: blur(4px);
+            width: 48px !important;
+            height: 48px !important;
+            border-radius: 50%;
+            border: 1px solid rgba(59, 167, 107, 0.3);
+        }
+        .swiper-button-next::after, .swiper-button-prev::after {
+            font-size: 20px !important;
+            font-weight: bold;
+        }
+
+        .handwriting { font-family: 'Georgia', serif; font-style: italic; }
+    </style>
+</head>
+<body>
+
+    <div class="ambient-glow"></div>
+
+    <header class="fixed top-0 left-0 w-full z-50 glass-header px-6 py-5 flex justify-between items-center">
+        <div>
+            <h1 class="text-2xl font-semibold tracking-tight text-white">Safehouse</h1>
+
+        </div>
+        <button onclick="openBdayModal(true)" class="p-2.5 rounded-full bg-brand-900/50 border border-brand-500/30 hover:bg-brand-800 transition-colors text-brand-300 relative">
+            <i data-lucide="mail" class="w-5 h-5"></i>
+        </button>
+    </header>
+
+    <main class="relative z-10 w-full h-screen flex flex-col justify-center pt-20">
+        
+        <div class="text-center mb-4 sm:mb-8 px-4 opacity-70">
+            <p class="text-sm">Scorri per selezionare il ticket.</p>
+        </div>
+
+        <div class="swiper mySwiper overflow-visible">
+            <div class="swiper-wrapper" id="ticket-wrapper">
+                <!-- Iniettato via JS -->
+            </div>
+            
+            <div class="swiper-button-next hidden sm:flex"></div>
+            <div class="swiper-button-prev hidden sm:flex"></div>
+        </div>
+
+    </main>
+
+    <!-- MODAL: LETTER -->
+    <div id="bday-modal" class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-md hidden opacity-0 transition-opacity duration-700">
+        <div class="relative w-full max-w-lg p-8 sm:p-10 rounded-[2rem] border border-brand-400/20 transform scale-95 transition-transform duration-700 bg-[#0a1c13]/95 shadow-2xl" id="bday-modal-content">
+            <div class="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-brand-600 via-brand-400 to-brand-600"></div>
+            
+            <div class="w-14 h-14 rounded-full bg-brand-900/40 flex items-center justify-center mb-8 border border-brand-500/20 text-brand-300">
+                <i data-lucide="heart" class="w-6 h-6 fill-current"></i>
+            </div>
+            
+            <div class="space-y-6 text-brand-50/90 leading-relaxed text-lg font-light">
+                <p>Ciao amore e buon compleanno.</p>
+                <p>Volevo crearti un posto tutto tuo, una specie di rifugio sicuro dove puoi sentirti a casa in qualsiasi momento.</p>
+                <p>Qui troverai dei ticket da usare con me. Non hanno scadenza e non ci sono regole rigide. Che tu abbia bisogno di silenzio, di sfogarti o di staccare la spina, convalida il ticket e io ci sono.</p>
+                <p class="pt-4 handwriting text-xl text-brand-200">Con amore,<br>il tuo Pesciolino❤</p>
+            </div>
+
+            <button onclick="closeBdayModal()" class="mt-10 w-full py-4 bg-brand-600/90 hover:bg-brand-500 text-white rounded-2xl font-medium transition-all shadow-lg active:scale-95">
+                Chiudi Lettera
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL: VALIDATION (Richiesta Screenshot) -->
+    <div id="validation-modal" class="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm hidden opacity-0 transition-opacity duration-300 pointer-events-none">
+        <!-- Aggiunto pointer-events-none al contenitore esterno, attivato sui child -->
+        <div class="w-full max-w-sm p-8 rounded-3xl border border-brand-400/20 text-center bg-[#0d2519] shadow-2xl transform scale-95 transition-transform duration-300 pointer-events-auto" id="validation-modal-content">
+            <div class="w-16 h-16 rounded-full bg-brand-800/50 flex items-center justify-center mx-auto mb-6 text-brand-300 shadow-[0_0_15px_rgba(59,167,107,0.3)]">
+                <i data-lucide="camera" class="w-8 h-8"></i>
+            </div>
+            <h3 class="text-2xl font-medium text-white mb-3" id="modal-ticket-title">Ticket Strappato</h3>
+            <div class="mb-6 p-4 bg-black/40 rounded-xl border border-brand-500/20">
+                <p class="font-barcode text-5xl text-brand-500/50" id="modal-ticket-serial">*SH-000*</p>
+            </div>
+            <p class="text-brand-100/90 text-base mb-8 leading-relaxed font-medium">
+                Fai uno screenshot di questa schermata e inviamelo in chat.
+            </p>
+            <p class="text-brand-100/50 text-xs mb-6">Il ticket si riattiverà tra 24 ore.</p>
+            
+            <button onclick="closeValidationModal()" class="w-full py-3.5 bg-brand-50 text-brand-950 rounded-xl font-semibold transition-colors hover:bg-white active:scale-95">
+                Fatto
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // CONFIG
+        const COOLDOWN_MS = 24 * 60 * 60 * 1000;
+        const LS_KEY = 'safehouse_state_v4';
+        const BDAY_SEEN_KEY = 'safehouse_bday_seen_v4';
+
+        // DATA (16 Tickets totali)
+        const COUPONS = [
+            { id: 'c_coccole', title: 'Buono Coccole', desc: 'Per quando hai bisogno di vicinanza e affetto. Nessuna domanda, solo io e te.', icon: 'heart-handshake', urgent: true, serial: 'SH-001' },
+            { id: 'c_freaky', title: 'Buono Freaky', desc: 'Senza limiti. Sai cosa significa. Usalo saggiamente e preparati.', icon: 'flame', urgent: false, serial: 'SH-002' },
+            { id: 'c_vent', title: 'Buono Vent', desc: 'Spazio sicuro. Parla, sfogati, incazzati. Io ascolto e sto dalla tua parte.', icon: 'message-circle-heart', urgent: true, serial: 'SH-003' },
+            { id: 'c_date', title: 'Date Night', desc: 'Organizzo tutto io. Tu devi solo farti trovare pronto. Paga la casa.', icon: 'wine', urgent: false, serial: 'SH-004' },
+            { id: 'c_gaming', title: 'Serata Gaming', desc: 'Scegli il gioco. Io faccio il player 2 o mi assicuro che non resti senza snack.', icon: 'gamepad-2', urgent: false, serial: 'SH-005' },
+            { id: 'c_skip', title: 'Get Out of Jail', desc: 'Salta una discussione, evadi da un impegno noioso o chiedi una pausa immediata.', icon: 'ticket-minus', urgent: true, serial: 'SH-006' },
+            
+            // Nuovi 10 Tickets
+            { id: 'c_massage', title: 'Massaggio', desc: 'Scegli l\'area, decidi la durata. Io eseguo.', icon: 'hand', urgent: false, serial: 'SH-007' },
+            { id: 'c_movie', title: 'Cineforum', desc: 'Scegli tu il film, anche se l\'abbiamo già visto o se mi farà addormentare. Non mi lamento.', icon: 'film', urgent: false, serial: 'SH-008' },
+            { id: 'c_dinner', title: 'Chef Privato', desc: 'Cucino il tuo piatto preferito o ordino quello che vuoi. Tu non muovi un dito.', icon: 'chef-hat', urgent: false, serial: 'SH-009' },
+            { id: 'c_errand', title: 'Commissioni', desc: 'Faccio io quella commissione noiosa che rimandi da settimane.', icon: 'shopping-cart', urgent: false, serial: 'SH-010' },
+            { id: 'c_drive', title: 'Guida Libera', desc: 'Andiamo a fare un giro in macchina senza meta, metti tu la musica.', icon: 'car', urgent: false, serial: 'SH-011' },
+            { id: 'c_silence', title: 'Silenzio Stampa', desc: 'Hai bisogno di spegnere il cervello? Lo rispetto. Solo silenzio e presenza.', icon: 'volume-x', urgent: true, serial: 'SH-012' },
+            { id: 'c_yes', title: 'Giorno del Sì', desc: 'Per le prossime 3 ore non posso dirti di no a (quasi) nulla.', icon: 'thumbs-up', urgent: false, serial: 'SH-013' },
+            { id: 'c_dj', title: 'Controllo Aux', desc: 'Controllo assoluto della musica in macchina o in casa. Nessun giudizio.', icon: 'music', urgent: false, serial: 'SH-014' },
+            { id: 'c_sleep', title: 'Snooze Assoluto', desc: 'Dormi. Io mi occupo di non farti disturbare da nessuno.', icon: 'moon', urgent: false, serial: 'SH-015' },
+            { id: 'c_veto', title: 'Potere di Veto', desc: 'Annulla una mia decisione o idea. Non servono giustificazioni.', icon: 'ban', urgent: true, serial: 'SH-016' }
+        ];
+
+        let state = JSON.parse(localStorage.getItem(LS_KEY)) || {};
+        let swiperInstance = null;
+
+        function init() {
+            renderSwiperSlides();
+            
+            swiperInstance = new Swiper('.mySwiper', {
+                effect: 'coverflow',
+                grabCursor: true,
+                centeredSlides: true,
+                slidesPerView: 'auto',
+                coverflowEffect: {
+                    rotate: 15,
+                    stretch: 0,
+                    depth: 250,
+                    modifier: 1,
+                    slideShadows: true,
+                },
+                navigation: {
+                    nextEl: '.swiper-button-next',
+                    prevEl: '.swiper-button-prev',
+                },
+            });
+
+            lucide.createIcons();
+            setInterval(tick, 1000);
+            
+            if (!localStorage.getItem(BDAY_SEEN_KEY)) {
+                openBdayModal(false);
+            }
+        }
+
+        // Struttura divisa in top e bottom per l'animazione
+        function renderSwiperSlides() {
+            const wrapper = document.getElementById('ticket-wrapper');
+            let html = '';
+
+            COUPONS.forEach(c => {
+                html += `
+                    <div class="swiper-slide" id="slide-${c.id}">
+                        <div class="ticket-wrapper" id="wrapper-${c.id}">
+                            
+                            <!-- Metà Superiore -->
+                            <div class="ticket-half ticket-top-half bg-${c.id}">
+                                <div class="flex justify-between items-start mb-6">
+                                    <div class="p-3 bg-black/30 rounded-xl border border-brand-500/20 text-brand-300">
+                                        <i data-lucide="${c.icon}" class="w-7 h-7"></i>
+                                    </div>
+                                    <span class="text-brand-400/50 font-mono text-sm tracking-widest">${c.serial}</span>
+                                </div>
+                                <h2 class="text-3xl font-semibold mb-4 text-white leading-tight">${c.title}</h2>
+                                <p class="text-brand-100/70 text-base leading-relaxed font-light">${c.desc}</p>
+                            </div>
+                            
+                            <!-- Metà Inferiore -->
+                            <div class="ticket-half ticket-bottom-half bg-${c.id}" id="action-container-${c.id}">
+                                ${getActionHTML(c)}
+                            </div>
+                            
+                        </div>
+                    </div>
+                `;
+            });
+            wrapper.innerHTML = html;
+        }
+
+        function getActionHTML(c) {
+            const lastUsed = state[c.id] || 0;
+            const now = Date.now();
+            const isOnCooldown = (now - lastUsed) < COOLDOWN_MS;
+
+            if (isOnCooldown) {
+                return `
+                    <div class="flex flex-col gap-3">
+                        <div class="text-center">
+                            <p class="text-xs text-brand-400/60 uppercase tracking-widest mb-1">Riattivazione tra</p>
+                            <div class="font-mono text-xl text-brand-300 timer-element tracking-widest bg-black/40 py-2 rounded-lg border border-brand-500/20" data-target="${lastUsed + COOLDOWN_MS}" data-id="${c.id}">
+                                --:--:--
+                            </div>
+                        </div>
+                        ${c.urgent ? `
+                            <button onclick="forceUnlock('${c.id}')" class="text-xs uppercase tracking-wider text-red-400/80 hover:text-red-400 transition-colors py-1 hover:underline">
+                                Forza Sblocco Emergenza
+                            </button>
+                        ` : '<div class="h-6"></div>'}
+                    </div>
+                `;
+            } else {
+                return `
+                    <button onclick="tearTicket('${c.id}')" class="w-full py-4 bg-brand-600 hover:bg-brand-500 text-white rounded-xl font-medium text-lg transition-all shadow-[0_0_15px_rgba(59,167,107,0.3)] active:scale-95 flex items-center justify-center gap-2 group">
+                        <i data-lucide="scissors" class="w-5 h-5 group-hover:rotate-180 transition-transform duration-500"></i>
+                        Strappa Ticket
+                    </button>
+                    <div class="mt-4 text-center">
+                        <span class="font-barcode text-4xl text-brand-500/30">*${c.serial}*</span>
+                    </div>
+                `;
+            }
+        }
+
+        function tick() {
+            const timers = document.querySelectorAll('.timer-element');
+            const now = Date.now();
+
+            timers.forEach(t => {
+                const target = parseInt(t.getAttribute('data-target'));
+                const id = t.getAttribute('data-id');
+                const diff = target - now;
+                
+                if (diff <= 0) {
+                    const c = COUPONS.find(x => x.id === id);
+                    if(c) {
+                        const container = document.getElementById(`action-container-${id}`);
+                        if(container) {
+                            container.innerHTML = getActionHTML(c);
+                            lucide.createIcons({ root: container });
+                        }
+                    }
+                } else {
+                    const h = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                    const m = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+                    const s = Math.floor((diff % (1000 * 60)) / 1000);
+                    t.innerText = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+                }
+            });
+        }
+
+        // TRIGGER DELL'ANIMAZIONE E CONVALIDA
+        window.tearTicket = function(id) {
+            const wrapper = document.getElementById(`wrapper-${id}`);
+            const coupon = COUPONS.find(c => c.id === id);
+            
+            // Aggiunge la classe per avviare l'animazione CSS
+            wrapper.classList.add('is-tearing');
+
+            // Setta i dati per il modale
+            document.getElementById('modal-ticket-title').innerText = coupon.title;
+            document.getElementById('modal-ticket-serial').innerText = `*${coupon.serial}*`;
+
+            // Aggiorna lo stato (local storage)
+            state[id] = Date.now();
+            localStorage.setItem(LS_KEY, JSON.stringify(state));
+
+            // Dopo 800ms (durata animazione strappo), mostra il modale
+            setTimeout(() => {
+                const modal = document.getElementById('validation-modal');
+                const content = document.getElementById('validation-modal-content');
+                modal.classList.remove('hidden');
+                setTimeout(() => {
+                    modal.style.opacity = '1';
+                    content.style.transform = 'scale(1)';
+                    confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: ['#3ba76b', '#ffffff'] });
+                }, 10);
+            }, 800);
+        }
+
+        // Per i pulsanti di emergenza (salta l'animazione)
+        window.forceUnlock = function(id) {
+             state[id] = Date.now();
+             localStorage.setItem(LS_KEY, JSON.stringify(state));
+             const c = COUPONS.find(x => x.id === id);
+             const container = document.getElementById(`action-container-${id}`);
+             if(container) {
+                 container.innerHTML = getActionHTML(c);
+                 lucide.createIcons({ root: container });
+             }
+        }
+
+        window.closeValidationModal = function() {
+            const modal = document.getElementById('validation-modal');
+            const content = document.getElementById('validation-modal-content');
+            modal.style.opacity = '0';
+            content.style.transform = 'scale(0.95)';
+            
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                // Ricostruisce lo slide corrente per resettare l'animazione e mostrare il timer
+                const activeSlide = document.querySelector('.swiper-slide-active');
+                if(activeSlide) {
+                   const slideIdMatch = activeSlide.id.match(/slide-(.*)/);
+                   if(slideIdMatch && slideIdMatch[1]) {
+                       const c = COUPONS.find(x => x.id === slideIdMatch[1]);
+                       const wrapper = document.getElementById(`wrapper-${c.id}`);
+                       wrapper.classList.remove('is-tearing');
+                       const container = document.getElementById(`action-container-${c.id}`);
+                       container.innerHTML = getActionHTML(c);
+                       lucide.createIcons({ root: container });
+                   }
+                }
+            }, 300);
+        }
+
+        window.openBdayModal = function(isManual = false) {
+            const modal = document.getElementById('bday-modal');
+            const content = document.getElementById('bday-modal-content');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.style.opacity = '1';
+                content.style.transform = 'scale(1)';
+                if(!isManual) {
+                    confetti({ particleCount: 150, spread: 90, origin: { y: 0.4 }, colors: ['#3ba76b', '#94ddb1', '#ffffff'] });
+                }
+            }, 50);
+        }
+
+        window.closeBdayModal = function() {
+            const modal = document.getElementById('bday-modal');
+            const content = document.getElementById('bday-modal-content');
+            modal.style.opacity = '0';
+            content.style.transform = 'scale(0.95)';
+            localStorage.setItem(BDAY_SEEN_KEY, 'true');
+            setTimeout(() => modal.classList.add('hidden'), 700);
+        }
+
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>
